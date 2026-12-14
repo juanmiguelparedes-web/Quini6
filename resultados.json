@@ -1,50 +1,50 @@
 {
-  "fecha": "2026-12-06",
-  "numeroSorteo": 3432,
-  "fuente": "https://cas.gob.ar/juegos/sorteos/resultados?fecha=2026-12-06&juego=quini6",
+  "fecha": "2026-12-13",
+  "numeroSorteo": 3434,
+  "fuente": "https://cas.gob.ar/juegos/sorteos/resultados?fecha=2026-12-13&juego=quini6",
   "modalidades": [
     {
       "nombre": "Tradicional",
       "numeros": [
-        5,
-        18,
-        26,
+        8,
+        21,
+        23,
+        30,
         31,
-        43,
-        44
+        34
       ]
     },
     {
       "nombre": "La Segunda",
       "numeros": [
-        3,
-        6,
-        21,
-        40,
-        41,
-        45
+        0,
+        4,
+        15,
+        20,
+        30,
+        43
       ]
     },
     {
       "nombre": "Revancha",
       "numeros": [
-        0,
+        3,
         4,
-        9,
-        12,
-        20,
-        28
+        19,
+        31,
+        35,
+        44
       ]
     },
     {
       "nombre": "Siempre Sale",
       "numeros": [
-        12,
-        14,
-        18,
-        22,
-        28,
-        34
+        10,
+        11,
+        17,
+        25,
+        39,
+        41
       ]
     }
   ]
