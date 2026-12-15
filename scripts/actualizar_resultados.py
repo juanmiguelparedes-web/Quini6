@@ -12,20 +12,28 @@ OUTPUT = ROOT / "resultados.json"
 BASE = "https://cas.gob.ar/juegos/sorteos/resultados?fecha={}&juego=quini6"
 
 class TextExtractor(HTMLParser):
+    """Pasa el HTML a texto, cortando línea en cada etiqueta.
+
+    Antes solo cortaba en h1-h4, p, div y li: si la página pone los títulos
+    en <h5>, <span>, <strong>, etc., "Tradicional" quedaba pegado a otro texto
+    y la validación fallaba. Cortar en todas las etiquetas no rompe nada,
+    porque las expresiones de abajo toleran saltos de línea.
+    """
+    SKIP = ("script", "style", "noscript", "svg")
     def __init__(self):
         super().__init__()
         self.parts = []
         self.skip = 0
     def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style", "noscript"):
+        if tag in self.SKIP:
             self.skip += 1
-        if tag in ("h1", "h2", "h3", "h4", "p", "div", "li", "br"):
-            self.parts.append("\n")
+        self.parts.append("\n")
+    def handle_startendtag(self, tag, attrs):
+        self.parts.append("\n")
     def handle_endtag(self, tag):
-        if tag in ("script", "style", "noscript"):
+        if tag in self.SKIP:
             self.skip = max(0, self.skip - 1)
-        if tag in ("h1", "h2", "h3", "h4", "p", "div", "li"):
-            self.parts.append("\n")
+        self.parts.append("\n")
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(data)
@@ -37,19 +45,46 @@ MODES = [
     ("Siempre Sale", r"Siempre Sale"),
 ]
 
+def debug_snippet(text):
+    """Fragmento del texto leído, para ver en el log de Actions qué cambió."""
+    i = text.lower().find("sorteo del")
+    frag = text[max(0, i):max(0, i) + 600] if i >= 0 else text[:600]
+    return "\n--- texto leído (fragmento) ---\n" + frag + "\n--- fin ---"
+
+def first_six_numbers(tail):
+    """Primeras seis bolillas después del número de sorteo.
+
+    Sirve tanto si vienen una por línea como si vienen juntas
+    ("01, 02, 10, 13, 38, 39" o "01 - 02 - ..."): busca la primera tira de
+    seis números de 1 o 2 cifras seguidos, ignorando texto suelto, fechas
+    ("15/11") y montos.
+    """
+    nums = []
+    for tok in re.findall(r"\d+|[^\d\s,;\-–·|]+", tail):
+        if tok.isdigit() and len(tok) <= 2:
+            nums.append(int(tok))
+            if len(nums) == 6:
+                return nums
+        else:
+            nums = []
+    return nums
+
 def parse(html, date, url):
     parser = TextExtractor()
     parser.feed(html)
-    text = re.sub(r"[ \t]+", " ", "".join(parser.parts))
+    text = re.sub(r"[ \t\xa0]+", " ", "".join(parser.parts))
+    text = re.sub(r"\n\s*\n+", "\n", text)
     if not re.search(r"Resultados de Quini 6", text, re.I):
         raise ValueError("Página inesperada")
     if not re.search(r"Sorteo del\s+" + str(date.day) + r"\s+de\s+", text, re.I):
         raise ValueError("La fecha publicada no coincide con la solicitada")
     positions = []
     for name, pattern in MODES:
-        match = re.search(r"(?im)^\s*" + pattern + r"\s*$", text)
+        # Título de la modalidad en su propia línea; admite "Quini 6 " delante
+        # y ":" al final, en mayúsculas o minúsculas.
+        match = re.search(r"(?im)^\s*(?:Quini\s*6\s*[-–:]?\s*)?" + pattern + r"\s*:?\s*$", text)
         if not match:
-            raise ValueError("Falta la modalidad " + name)
+            raise ValueError("Falta la modalidad " + name + debug_snippet(text))
         positions.append((name, match.end(), match.start()))
     if positions != sorted(positions, key=lambda x: x[2]):
         raise ValueError("Orden de modalidades inesperado")
@@ -63,8 +98,7 @@ def parse(html, date, url):
             raise ValueError("No se encontró el número de sorteo para " + name)
         draw_numbers.append(int(draw.group(1)))
         tail = segment[draw.end():]
-        # Las seis bolillas aparecen en líneas individuales, antes del texto informativo.
-        nums = [int(x) for x in re.findall(r"(?m)^\s*(\d{1,2})\s*$", tail)[:6]]
+        nums = first_six_numbers(tail)
         if len(nums) != 6 or len(set(nums)) != 6 or any(n > 45 for n in nums):
             raise ValueError("Números incompletos o inválidos para " + name)
         result.append({"nombre": name, "numeros": sorted(nums)})
@@ -100,3 +134,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
